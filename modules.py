@@ -10,8 +10,7 @@ def _rope_blocks(distances: torch.Tensor, d_head: int, base: int = 10000, dtype:
     sin = torch.sin(angles).to(dtype=dtype)
     cos = torch.cos(angles).to(dtype=dtype)
 
-    return torch.stack([torch.stack([cos, -sin], -1), torch.stack([sin, cos], -1)], -2)
-    
+    return torch.stack([torch.stack([cos, -sin], -1), torch.stack([sin, cos], -1)], -2)    
 
 
 def RoPE(x: torch.Tensor, base: int = 10000) -> torch.Tensor:
@@ -22,3 +21,39 @@ def RoPE(x: torch.Tensor, base: int = 10000) -> torch.Tensor:
     blocks = _rope_blocks(torch.arange(x.shape[-2]).to(device=x.device), x.shape[-1], base=base, dtype=x.dtype, device=x.device)
    
     return torch.einsum("tfij,...tfj->...tfi", blocks, x.unflatten(-1, (x.shape[-1] // 2, 2))).flatten(-2)
+
+
+class CausalMHA(nn.Module):
+
+    def __init__(self, d_model: int, d_head: int, n_heads: int):
+       
+        super().__init__()
+
+        self.d_model = d_model
+        self.d_head = d_head
+        self.n_heads = n_heads
+
+        self.K = nn.Parameter(torch.normal(0, d_model ** -0.5, size=(n_heads, d_model, d_head)))
+        self.Q = nn.Parameter(torch.normal(0, d_model ** -0.5, size=(n_heads, d_model, d_head)))
+        self.V = nn.Parameter(torch.normal(0, d_model ** -0.5, size=(n_heads, d_model, d_head)))
+        self.O = nn.Parameter(torch.normal(0, d_head  ** -0.5, size=(n_heads, d_head, d_model)))
+
+    def forward(self, x: torch.Tensor, mask: torch.Tensor | None = None) -> torch.Tensor:
+    
+        K = torch.einsum("...td,hdn->...htn", x, self.K)
+        K = RoPE(K)
+        Q = torch.einsum("...td,hdn->...htn", x, self.Q)
+        Q = RoPE(Q)
+        V = torch.einsum("...td,hdn->...htn", x, self.V)
+        
+        x = torch.einsum("...htn,...hsn->...hts", Q, K)
+        x = x * (self.d_head ** -0.5)
+        if mask is None:
+            mask = torch.tril(torch.ones((x.shape[-2], x.shape[-2]),device=x.device, dtype=torch.bool))
+        x = x.masked_fill(~mask, float("-inf"))
+        x = torch.softmax(x, dim=-1)
+        
+        x = torch.einsum("...hts,...hsn->...htn", x, V)
+        x = torch.einsum("...htn,hnd->...td", x, self.O)
+
+        return x
