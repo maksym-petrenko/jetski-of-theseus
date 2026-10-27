@@ -74,3 +74,21 @@ class RMSNorm(nn.Module):
         x = x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.epsilon)    
         return x * self.weight
 
+
+class FFN(nn.Module):
+
+    def __init__(self, d_model: int, inner_dim: int | None = None) -> None:
+
+        super().__init__()
+
+        if inner_dim is None:
+            inner_dim = d_model * 4
+        
+        self.A = nn.Parameter(torch.normal(0, d_model   ** -0.5, size=(inner_dim, d_model)))
+        self.B = nn.Parameter(torch.normal(0, inner_dim ** -0.5, size=(d_model, inner_dim)))
+
+
+    def forward(self, x: Tensor) -> Tensor:
+
+        return nn.functional.relu(x @ self.A.T).pow(2) @ self.B.T
+
