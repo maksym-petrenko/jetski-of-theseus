@@ -92,3 +92,21 @@ class FFN(nn.Module):
 
         return nn.functional.relu(x @ self.A.T).pow(2) @ self.B.T
 
+
+class AttentionBlock(nn.Module):
+
+    def __init__(self, d_model: int, d_head: int, n_heads: int, ffn_inner_dim: int | None = None) -> None:
+        
+        super().__init__()
+
+        self.MHA = CausalMHA(d_model, d_head, n_heads)
+        self.N1  = RMSNorm(d_model)
+        self.FFN = FFN(d_model, ffn_inner_dim)
+        self.N2  = RMSNorm(d_model)
+
+    def forward(self, x: Tensor) -> Tensor:
+
+        x = x + self.MHA(self.N1(x))
+        x = x + self.FFN(self.N2(x))
+
+        return x
