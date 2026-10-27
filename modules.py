@@ -1,8 +1,8 @@
 import torch
-from torch import nn
+from torch import nn, Tensor
 
 
-def _rope_blocks(distances: torch.Tensor, d_head: int, base: int = 10000, dtype: torch.dtype = torch.float32, device: torch.device | str = "cpu") -> torch.Tensor:
+def _rope_blocks(distances: Tensor, d_head: int, base: int = 10000, dtype: torch.dtype = torch.float32, device: torch.device | str = "cpu") -> Tensor:
 
     assert d_head % 2 == 0  # d_head must be even for rotations to works properly
     angles = torch.outer(distances, base ** (-2 * torch.arange(d_head // 2).to(dtype=torch.float64, device=device) / d_head))
@@ -13,7 +13,7 @@ def _rope_blocks(distances: torch.Tensor, d_head: int, base: int = 10000, dtype:
     return torch.stack([torch.stack([cos, -sin], -1), torch.stack([sin, cos], -1)], -2)    
 
 
-def RoPE(x: torch.Tensor, base: int = 10000) -> torch.Tensor:
+def RoPE(x: Tensor, base: int = 10000) -> Tensor:
     """Just classical RoPE
     x: (..., T, d_head)
     """
@@ -25,7 +25,7 @@ def RoPE(x: torch.Tensor, base: int = 10000) -> torch.Tensor:
 
 class CausalMHA(nn.Module):
 
-    def __init__(self, d_model: int, d_head: int, n_heads: int):
+    def __init__(self, d_model: int, d_head: int, n_heads: int) -> None:
        
         super().__init__()
 
@@ -38,7 +38,7 @@ class CausalMHA(nn.Module):
         self.V = nn.Parameter(torch.normal(0, d_model ** -0.5, size=(n_heads, d_model, d_head)))
         self.O = nn.Parameter(torch.normal(0, d_head  ** -0.5, size=(n_heads, d_head, d_model)))
 
-    def forward(self, x: torch.Tensor, mask: torch.Tensor | None = None) -> torch.Tensor:
+    def forward(self, x: Tensor, mask: Tensor | None = None) -> Tensor:
     
         K = torch.einsum("...td,hdn->...htn", x, self.K)
         K = RoPE(K)
@@ -57,3 +57,20 @@ class CausalMHA(nn.Module):
         x = torch.einsum("...htn,hnd->...td", x, self.O)
 
         return x
+
+
+class RMSNorm(nn.Module):
+
+    def __init__(self, dim: int, epsilon: float = 1e-6) -> None:
+        
+        super().__init__()
+
+        self.epsilon = epsilon
+        self.weight = nn.Parameter(torch.ones(dim))
+
+
+    def forward(self, x: Tensor) -> Tensor:
+        
+        x = x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.epsilon)    
+        return x * self.weight
+
