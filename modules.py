@@ -70,9 +70,13 @@ class RMSNorm(nn.Module):
 
 
     def forward(self, x: Tensor) -> Tensor:
-        
-        x = x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.epsilon)    
-        return x * self.weight
+        original_dtype = x.dtype
+        if original_dtype in (torch.float16, torch.bfloat16):
+            x = x.float()
+
+        x = x * torch.rsqrt(x.square().mean(-1, keepdim=True) + self.epsilon)
+        x = (x * self.weight).to(original_dtype)
+        return x       
 
 
 class FFN(nn.Module):
