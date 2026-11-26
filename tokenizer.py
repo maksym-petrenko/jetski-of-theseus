@@ -42,8 +42,9 @@ def create_tokenizer(ranks: dict[bytes, int]) -> tiktoken.Encoding:
         pat_str=PATTERN,
         mergeable_ranks=ranks,
         special_tokens={
-            "<|endoftext|>": len(ranks),
-            "<|startoftext|>": len(ranks) + 1,
+            "<|EOS|>": len(ranks),
+            "<|BOS|>": len(ranks) + 1,
+            "<|PAD|>": len(ranks) + 2,
         }
     )
 

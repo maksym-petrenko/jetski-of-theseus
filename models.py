@@ -31,11 +31,11 @@ class LLM(nn.Module):
         self.blocks = nn.ModuleList([AttentionBlock(d_model, d_head, n_heads, ffn_inner_dim) for _ in range(n_blocks)])
         self.norm = RMSNorm(d_model)
 
-        self.bos = self.tokenizer.encode_single_token("<|startoftext|>")
+        self.BOS = self.tokenizer.encode_single_token("<|BOS|>")
 
     def forward(self, x: str, raw_logits: bool = False, temperature: float = 0.0) -> str | Tensor:
     
-        x = torch.tensor([self.bos] + self.tokenizer.encode(x), device=self.embed.weight.device)
+        x = torch.tensor([self.BOS] + self.tokenizer.encode(x), device=self.embed.weight.device)
         x = self.embed(x)
         
         for block in self.blocks:
