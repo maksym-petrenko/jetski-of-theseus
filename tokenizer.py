@@ -40,11 +40,11 @@ def create_tokenizer(ranks: dict[bytes, int]) -> tiktoken.Encoding:
     return tiktoken.Encoding(
         name="who_cares",
         pat_str=PATTERN,
-        mergeable_ranks=ranks,
+        mergeable_ranks={token: rank + 3 for token, rank in ranks.items()},
         special_tokens={
-            "<|EOS|>": len(ranks),
-            "<|BOS|>": len(ranks) + 1,
-            "<|PAD|>": len(ranks) + 2,
+            "<|BOS|>": 0,
+            "<|EOS|>": 1,
+            "<|PAD|>": 2,
         }
     )
 

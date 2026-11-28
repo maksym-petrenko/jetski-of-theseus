@@ -15,7 +15,7 @@ class LLM(nn.Module):
         n_blocks: int,
         tokenizer_path: str,
         ffn_inner_dim: int | None = None,  # default to d_model * 4
-        pad_idx: int | None = None
+        pad_idx: int | None = 2
     ) -> None:
 
         super().__init__()
@@ -35,7 +35,7 @@ class LLM(nn.Module):
 
     def forward(self, x: str, raw_logits: bool = False, temperature: float = 0.0) -> str | Tensor:
     
-        x = torch.tensor([self.BOS] + self.tokenizer.encode(x), device=self.embed.weight.device)
+        x = torch.tensor([self.BOS] + self.tokenizer.encode_ordinary(x), device=self.embed.weight.device)
         x = self.embed(x)
         
         for block in self.blocks:
