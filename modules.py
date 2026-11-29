@@ -13,12 +13,12 @@ def _rope_blocks(distances: Tensor, d_head: int, base: int = 10000, dtype: torch
     return torch.stack([torch.stack([cos, -sin], -1), torch.stack([sin, cos], -1)], -2)    
 
 
-def RoPE(x: Tensor, base: int = 10000) -> Tensor:
+def RoPE(x: Tensor, base: int = 10000, start: int=0) -> Tensor:
     """Just classical RoPE
     x: (..., T, d_head)
     """
     
-    blocks = _rope_blocks(torch.arange(x.shape[-2]).to(device=x.device), x.shape[-1], base=base, dtype=x.dtype, device=x.device)
+    blocks = _rope_blocks(torch.arange(start, start + x.shape[-2]).to(device=x.device), x.shape[-1], base=base, dtype=x.dtype, device=x.device)
    
     return torch.einsum("tfij,...tfj->...tfi", blocks, x.unflatten(-1, (x.shape[-1] // 2, 2))).flatten(-2)
 
