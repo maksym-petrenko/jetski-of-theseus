@@ -26,18 +26,18 @@ class LLM(nn.Module):
         assert vocab_size == self.tokenizer.n_vocab, "model's vocab_size doesn't match tokenizer's"  # this to make sure the intended vocab_size is used in the model
 
         self.embed = nn.Embedding(vocab_size, d_model, padding_idx=pad_idx)
-        self.decode = nn.Linear(d_model, vocab_size, bias=False)
+        self.unembed = nn.Linear(d_model, vocab_size, bias=False)
 
         self.blocks = nn.ModuleList([AttentionBlock(d_model, d_head, n_heads, ffn_inner_dim) for _ in range(n_blocks)])
         self.norm = RMSNorm(d_model)
 
         self.BOS = self.tokenizer.encode_single_token("<|BOS|>")
 
-    def prefill(self, x: Tensor) -> tuple[Tensor, Tensor]:
+    def prefill(self, x: str) -> tuple[Tensor, Tensor]:
 
-        ...
+        
 
-    def decode(self, x: Tensor, cache: Tensor) -> tuple[Tensor, Tensor]:
+    def decode(self, cache: Tensor) -> tuple[Tensor, Tensor]:
 
         ...
 
@@ -50,19 +50,6 @@ class LLM(nn.Module):
             x = block(x)  # not nn.Sequential so that I have more control in the future
 
         x = self.norm(x)
-        x = self.decode(x)
-    
-        if raw_logits:
-            return x
-
-        x = x[-1]  # only the last token 
-
-        if temperature == 0.0:
-            id = x.argmax().item()
-        else:
-            x = torch.softmax(x / temperature, dim=-1)
-            id = torch.multinomial(x, num_samples=1)
-
-        tokens = self.tokenizer.decode([id])  # s for batch
-
-        return tokens
+        x = self.unembed(x)
+        
+        return x
