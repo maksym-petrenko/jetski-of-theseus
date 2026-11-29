@@ -13,6 +13,7 @@ class LLM(nn.Module):
         d_head: int,  # must be divisible by 2
         n_heads: int,
         n_blocks: int,
+        context_window: int,
         tokenizer_path: str,
         ffn_inner_dim: int | None = None,  # default to d_model * 4
         pad_idx: int | None = 2
@@ -21,6 +22,16 @@ class LLM(nn.Module):
         super().__init__()
    
         assert d_head % 2 == 0, "RoPE only handles even head dim"
+
+        self.vocab_size = vocab_size
+        self.d_model = d_model
+        self.d_head = d_head
+        self.n_heads = n_heads
+        self.n_blocks = n_blocks
+        self.context_window = context_window
+        self.tokenizer_path = tokenizer_path
+        self.ffn_inner_dim = ffn_inner_dim
+        self.pad_idx = pad_idx
 
         self.tokenizer = load_tokenizer(tokenizer_path)
         assert vocab_size == self.tokenizer.n_vocab, "model's vocab_size doesn't match tokenizer's"  # this to make sure the intended vocab_size is used in the model
@@ -32,12 +43,16 @@ class LLM(nn.Module):
         self.norm = RMSNorm(d_model)
 
         self.BOS = self.tokenizer.encode_single_token("<|BOS|>")
+        self.KV = [None] * self.n_blocks 
+        self.next_token_pos = 0
 
     def prefill(self, x: str) -> tuple[Tensor, Tensor]:
 
+        self.KV = torch.zeros((self.n_blocks, 2, self.n_heads, self.context_window, self.d_head), device=self.embed.weight.device, dtype=self.embed.weight.dtype)
+
         
 
-    def decode(self, cache: Tensor) -> tuple[Tensor, Tensor]:
+    def decode(self) -> str:
 
         ...
 
