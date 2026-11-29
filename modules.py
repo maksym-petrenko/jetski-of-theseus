@@ -25,31 +25,48 @@ def RoPE(x: Tensor, base: int = 10000, start: int=0) -> Tensor:
 
 class CausalMHA(nn.Module):
 
-    def __init__(self, d_model: int, d_head: int, n_heads: int) -> None:
+    def __init__(self, d_model: int, d_head: int, n_heads: int, context_window: int) -> None:
        
         super().__init__()
 
         self.d_model = d_model
         self.d_head = d_head
         self.n_heads = n_heads
+        self.context_window = context_window
 
         self.K = nn.Parameter(torch.normal(0, d_model ** -0.5, size=(n_heads, d_model, d_head)))
         self.Q = nn.Parameter(torch.normal(0, d_model ** -0.5, size=(n_heads, d_model, d_head)))
         self.V = nn.Parameter(torch.normal(0, d_model ** -0.5, size=(n_heads, d_model, d_head)))
         self.O = nn.Parameter(torch.normal(0, d_head  ** -0.5, size=(n_heads, d_head, d_model)))
 
-    def forward(self, x: Tensor, mask: Tensor | None = None) -> Tensor:
-    
+    def forward(
+        self,
+        x: Tensor,
+        mask: Tensor | None = None,
+        cache: list[Tensor | None] | None = None,
+        layer: int = 0,
+        pos: int = 0,
+    ) -> Tensor:
+
         K = torch.einsum("...td,hdn->...htn", x, self.K)
-        K = RoPE(K)
+        K = RoPE(K, start=pos)
         Q = torch.einsum("...td,hdn->...htn", x, self.Q)
-        Q = RoPE(Q)
+        Q = RoPE(Q, start=pos)
         V = torch.einsum("...td,hdn->...htn", x, self.V)
-        
+
+        if cache is not None:  # will update the cache in place
+            T = K.shape[-2]
+            if cache[layer] is None:
+                cache[layer] = K.new_empty((2, *K.shape[:-2], self.context_window, self.d_head))
+            cache[layer][0, ..., pos:pos + T, :] = K
+            cache[layer][1, ..., pos:pos + T, :] = V
+            K = cache[layer][0, ..., :pos + T, :]
+            V = cache[layer][1, ..., :pos + T, :]
+
         x = torch.einsum("...htn,...hsn->...hts", Q, K)
         x = x * (self.d_head ** -0.5)
         if mask is None:
-            mask = torch.tril(torch.ones((x.shape[-2], x.shape[-2]),device=x.device, dtype=torch.bool))
+            mask = torch.tril(torch.ones(x.shape[-2:], device=x.device, dtype=torch.bool), diagonal=x.shape[-1] - x.shape[-2])
         x = x.masked_fill(~mask, float("-inf"))
         x = torch.softmax(x, dim=-1)
         
@@ -99,18 +116,18 @@ class FFN(nn.Module):
 
 class AttentionBlock(nn.Module):
 
-    def __init__(self, d_model: int, d_head: int, n_heads: int, ffn_inner_dim: int | None = None) -> None:
+    def __init__(self, d_model: int, d_head: int, n_heads: int, context_window: int, ffn_inner_dim: int | None = None) -> None:
         
         super().__init__()
 
-        self.MHA = CausalMHA(d_model, d_head, n_heads)
+        self.MHA = CausalMHA(d_model, d_head, n_heads, context_window)
         self.N1  = RMSNorm(d_model)
         self.FFN = FFN(d_model, ffn_inner_dim)
         self.N2  = RMSNorm(d_model)
 
-    def forward(self, x: Tensor) -> Tensor:
+    def forward(self, x: Tensor, cache: list[Tensor | None] | None = None, layer: int = 0, pos: int = 0) -> Tensor:
 
-        x = x + self.MHA(self.N1(x))
+        x = x + self.MHA(self.N1(x), cache=cache, layer=layer, pos=pos)
         x = x + self.FFN(self.N2(x))
 
         return x
