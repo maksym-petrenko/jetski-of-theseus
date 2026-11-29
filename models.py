@@ -33,7 +33,15 @@ class LLM(nn.Module):
 
         self.BOS = self.tokenizer.encode_single_token("<|BOS|>")
 
-    def forward(self, x: str, raw_logits: bool = False, temperature: float = 0.0) -> str | Tensor:
+    def prefill(self, x: Tensor) -> tuple[Tensor, Tensor]:
+
+        ...
+
+    def decode(self, x: Tensor, cache: Tensor) -> tuple[Tensor, Tensor]:
+
+        ...
+
+    def forward(self, x: str, temperature: float = 0.0) -> str | Tensor:
     
         x = torch.tensor([self.BOS] + self.tokenizer.encode_ordinary(x), device=self.embed.weight.device)
         x = self.embed(x)
