@@ -34,10 +34,10 @@ class CausalMHA(nn.Module):
         self.n_heads = n_heads
         self.context_window = context_window
 
-        self.K = nn.Parameter(torch.normal(0, d_model ** -0.5, size=(n_heads, d_model, d_head)))
-        self.Q = nn.Parameter(torch.normal(0, d_model ** -0.5, size=(n_heads, d_model, d_head)))
-        self.V = nn.Parameter(torch.normal(0, d_model ** -0.5, size=(n_heads, d_model, d_head)))
-        self.O = nn.Parameter(torch.normal(0, d_head  ** -0.5, size=(n_heads, d_head, d_model)))
+        self.K = nn.Parameter(torch.normal(0, d_model ** -0.5, size=(d_model, n_heads * d_head)))
+        self.Q = nn.Parameter(torch.normal(0, d_model ** -0.5, size=(d_model, n_heads * d_head)))
+        self.V = nn.Parameter(torch.normal(0, d_model ** -0.5, size=(d_model, n_heads * d_head)))
+        self.O = nn.Parameter(torch.normal(0, d_head  ** -0.5, size=(n_heads * d_head, d_model)))
 
     def forward(
         self,
@@ -48,11 +48,11 @@ class CausalMHA(nn.Module):
         pos: int = 0,
     ) -> Tensor:
 
-        K = torch.einsum("...td,hdn->...htn", x, self.K)
+        K = torch.einsum("...td,dhn->...htn", x, self.K.view(self.d_model, self.n_heads, self.d_head))
         K = RoPE(K, start=pos)
-        Q = torch.einsum("...td,hdn->...htn", x, self.Q)
+        Q = torch.einsum("...td,dhn->...htn", x, self.Q.view(self.d_model, self.n_heads, self.d_head))
         Q = RoPE(Q, start=pos)
-        V = torch.einsum("...td,hdn->...htn", x, self.V)
+        V = torch.einsum("...td,dhn->...htn", x, self.V.view(self.d_model, self.n_heads, self.d_head))
 
         if cache is not None:  # will update the cache in place
             T = K.shape[-2]
@@ -71,7 +71,7 @@ class CausalMHA(nn.Module):
         x = torch.softmax(x, dim=-1)
         
         x = torch.einsum("...hts,...hsn->...htn", x, V)
-        x = torch.einsum("...htn,hnd->...td", x, self.O)
+        x = torch.einsum("...htn,hnd->...td", x, self.O.view(self.n_heads, self.d_head, self.d_model))
 
         return x
 
