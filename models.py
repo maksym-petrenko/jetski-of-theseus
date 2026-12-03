@@ -46,6 +46,13 @@ class LLM(nn.Module):
         self.KV = [None] * self.n_blocks 
         self.next_token_pos = 0
 
+    @classmethod
+    def from_checkpoint(cls, path, device="cpu"):
+        ckpt = torch.load(path, map_location=device)
+        model = cls(**ckpt["config"]["model_kwargs"])
+        model.load_state_dict(ckpt["model"])
+        return model.to(device)
+    
     @torch.inference_mode()
     def prefill(self, x: str | list[int] | Tensor) -> Tensor:
         if isinstance(x, str):
