@@ -1,0 +1,22 @@
+data: data/tinyshakespeare
+out_dir: out/tinyshakespeare
+bpe_vocab_size: 1024
+overlap: 0.5
+train_fraction: 0.9
+seed: 0
+epochs: 10
+batch_size: 32
+muon_lr: 0.001
+adamw_lr: 0.001
+muon_kwargs:
+  momentum: 0.95
+  weight_decay: 0.1
+adamw_kwargs:
+  betas: [0.9, 0.95]
+  weight_decay: 0.0
+model_kwargs:
+  d_model: 256
+  d_head: 64
+  n_heads: 4
+  n_blocks: 4
+  context_window: 256
